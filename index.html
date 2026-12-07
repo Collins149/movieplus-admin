@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MoviePlus Admin</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0b0d12; color: #e8ecf3; font-family: system-ui, sans-serif; }
+  header { display: flex; align-items: center; justify-content: space-between;
+           padding: 18px 20px; border-bottom: 1px solid #1c2130; }
+  header strong { font-size: 20px; }
+  #who { color: #9aa6bd; font-size: 14px; margin-right: 12px; }
+  main { max-width: 760px; margin: 28px auto; padding: 0 16px; }
+  button { background: #1f2535; color: #fff; border: 0; border-radius: 10px;
+           padding: 10px 16px; font-size: 15px; cursor: pointer; }
+  button.primary { background: #2563eb; }
+  .row { display: flex; align-items: center; gap: 14px; background: #141824;
+         border-radius: 12px; padding: 16px; margin-bottom: 10px; font-size: 17px; }
+  .row input[type=checkbox] { width: 22px; height: 22px; accent-color: #3b82f6; }
+  .row.master { font-weight: 700; }
+  .box { background: #141824; border-radius: 12px; padding: 16px; margin: 18px 0; }
+  .box label { display: block; color: #9aa6bd; font-size: 14px; margin: 10px 0 6px; }
+  .box input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #263049;
+               background: #0b0d12; color: #fff; font-size: 16px; }
+  #status { margin-top: 14px; min-height: 22px; }
+  .ok { color: #4ade80; } .err { color: #f87171; }
+  .muted { color: #9aa6bd; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <strong>MoviePlus Admin</strong>
+  <div><span id="who"></span><button id="logout" hidden>Log out</button></div>
+</header>
+
+<main>
+  <section id="login">
+    <p class="muted">Sign in with the admin Google account to change the app's ads.</p>
+    <button id="signin" class="primary">Sign in with Google</button>
+    <p id="loginMsg" class="err"></p>
+  </section>
+
+  <section id="panel" hidden>
+    <p class="muted">Changes reach the app within seconds. If these settings can't be read, the app shows banner ads only.</p>
+
+    <label class="row master"><input type="checkbox" id="adsEnabled"> All ads (master switch)</label>
+    <label class="row"><input type="checkbox" id="bannerEnabled"> Banner ads</label>
+    <label class="row"><input type="checkbox" id="nativeEnabled"> Native ads (in lists)</label>
+    <label class="row"><input type="checkbox" id="interstitialEnabled"> Interstitial ads</label>
+    <label class="row"><input type="checkbox" id="appOpenEnabled"> App open ads</label>
+
+    <div class="box">
+      <label for="interstitialMinSeconds">Interstitial: minimum seconds between ads (0 = no wait)</label>
+      <input type="number" id="interstitialMinSeconds" min="0" step="1">
+      <label for="interstitialEveryNthPageLeave">Interstitial: page leaves before one can show (1 = every time)</label>
+      <input type="number" id="interstitialEveryNthPageLeave" min="1" step="1">
+      <label for="appOpenMinHours">App open: minimum hours between ads (0 = no wait, testing only)</label>
+      <input type="number" id="appOpenMinHours" min="0" step="1">
+    </div>
+
+    <button id="save" class="primary">Save</button>
+    <div id="status"></div>
+  </section>
+</main>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
+    from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc, serverTimestamp }
+    from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  // Paste your Web app's config from Firebase console > Project settings.
+  const firebaseConfig = {
+    apiKey: "PASTE_HERE",
+    authDomain: "PASTE_HERE",
+    projectId: "PASTE_HERE",
+    appId: "PASTE_HERE"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const ref = doc(db, "config", "ads");
+
+  const $ = (id) => document.getElementById(id);
+  const switches = ["adsEnabled", "bannerEnabled", "nativeEnabled", "interstitialEnabled", "appOpenEnabled"];
+  const numbers = {
+    interstitialMinSeconds: { fallback: 120, min: 0 },
+    interstitialEveryNthPageLeave: { fallback: 3, min: 1 },
+    appOpenMinHours: { fallback: 1, min: 0 }
+  };
+
+  function say(message, ok) {
+    const el = $("status");
+    el.textContent = message;
+    el.className = ok ? "ok" : "err";
+  }
+
+  async function load() {
+    const snap = await getDoc(ref);
+    const data = snap.exists() ? snap.data() : {};
+    for (const id of switches) $(id).checked = data[id] ?? true;
+    for (const [id, cfg] of Object.entries(numbers)) $(id).value = data[id] ?? cfg.fallback;
+  }
+
+  async function save() {
+    const data = {};
+    for (const id of switches) data[id] = $(id).checked;
+    for (const [id, cfg] of Object.entries(numbers)) {
+      const value = Math.floor(Number($(id).value));
+      data[id] = Number.isFinite(value) ? Math.max(cfg.min, value) : cfg.fallback;
+      $(id).value = data[id];
+    }
+    data.updatedAt = serverTimestamp();
+
+    try {
+      await setDoc(ref, data, { merge: true });
+      say("Saved. The app will pick this up within seconds.", true);
+    } catch (error) {
+      say("Could not save: this account is not allowed to change the settings.", false);
+    }
+  }
+
+  $("signin").addEventListener("click", async () => {
+    $("loginMsg").textContent = "";
+    try {
+      await signInWithPopup(auth, new GoogleAuthProvider());
+    } catch (error) {
+      $("loginMsg").textContent = "Sign-in failed. Check that this site is in Firebase > Authentication > Authorized domains.";
+    }
+  });
+
+  $("logout").addEventListener("click", () => signOut(auth));
+  $("save").addEventListener("click", save);
+
+  onAuthStateChanged(auth, async (user) => {
+    const signedIn = !!user;
+    $("login").hidden = signedIn;
+    $("panel").hidden = !signedIn;
+    $("logout").hidden = !signedIn;
+    $("who").textContent = signedIn ? user.email : "";
+    if (signedIn) {
+      try { await load(); } catch (error) { say("Could not load the settings.", false); }
+    }
+  });
+</script>
+</body>
+</html>
