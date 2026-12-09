@@ -12,21 +12,24 @@
            padding: 18px 20px; border-bottom: 1px solid #1c2130; }
   header strong { font-size: 20px; }
   #who { color: #9aa6bd; font-size: 14px; margin-right: 12px; }
-  main { max-width: 760px; margin: 28px auto; padding: 0 16px; }
+  main { max-width: 760px; margin: 28px auto; padding: 0 16px 60px; }
   button { background: #1f2535; color: #fff; border: 0; border-radius: 10px;
            padding: 10px 16px; font-size: 15px; cursor: pointer; }
   button.primary { background: #2563eb; }
-  .row { display: flex; align-items: center; gap: 14px; background: #141824;
-         border-radius: 12px; padding: 16px; margin-bottom: 10px; font-size: 17px; }
-  .row input[type=checkbox] { width: 22px; height: 22px; accent-color: #3b82f6; }
-  .row.master { font-weight: 700; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .ad { background: #141824; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .ad.master { border: 1px solid #263049; }
+  .ad .head { display: flex; align-items: center; gap: 14px; font-size: 17px; }
+  .ad .head input { width: 22px; height: 22px; accent-color: #3b82f6; }
+  .ad .unit { margin-top: 12px; }
+  .ad .unit label { display: block; color: #9aa6bd; font-size: 13px; margin-bottom: 6px; }
+  input[type=text], input[type=number] { width: 100%; padding: 12px; border-radius: 8px;
+           border: 1px solid #263049; background: #0b0d12; color: #fff; font-size: 15px; }
   .box { background: #141824; border-radius: 12px; padding: 16px; margin: 18px 0; }
   .box label { display: block; color: #9aa6bd; font-size: 14px; margin: 10px 0 6px; }
-  .box input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #263049;
-               background: #0b0d12; color: #fff; font-size: 16px; }
   #status { margin-top: 14px; min-height: 22px; }
   .ok { color: #4ade80; } .err { color: #f87171; }
-  .muted { color: #9aa6bd; font-size: 14px; }
+  .muted { color: #9aa6bd; font-size: 14px; line-height: 1.5; }
   [hidden] { display: none !important; }
 </style>
 </head>
@@ -44,13 +47,47 @@
   </section>
 
   <section id="panel" hidden>
-    <p class="muted">Changes reach the app within seconds. If these settings can't be read, the app shows banner ads only.</p>
+    <p class="muted">
+      Changes reach the app within seconds. An ad type only shows when its switch is on
+      <b>and</b> a valid ad unit ID is pasted. Leave an ID empty to hide that ad type.
+      If these settings can't be read, the app shows no ads.
+    </p>
 
-    <label class="row master"><input type="checkbox" id="adsEnabled"> All ads (master switch)</label>
-    <label class="row"><input type="checkbox" id="bannerEnabled"> Banner ads</label>
-    <label class="row"><input type="checkbox" id="nativeEnabled"> Native ads (in lists)</label>
-    <label class="row"><input type="checkbox" id="interstitialEnabled"> Interstitial ads</label>
-    <label class="row"><input type="checkbox" id="appOpenEnabled"> App open ads</label>
+    <div class="ad master">
+      <label class="head"><input type="checkbox" id="adsEnabled"> <b>All ads (master switch)</b></label>
+    </div>
+
+    <div class="ad">
+      <label class="head"><input type="checkbox" id="bannerEnabled"> Banner ads</label>
+      <div class="unit">
+        <label for="bannerAdUnitId">Banner ad unit ID</label>
+        <input type="text" id="bannerAdUnitId" placeholder="ca-app-pub-1234567890123456/1234567890" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="ad">
+      <label class="head"><input type="checkbox" id="nativeEnabled"> Native ads (in lists)</label>
+      <div class="unit">
+        <label for="nativeAdUnitId">Native ad unit ID</label>
+        <input type="text" id="nativeAdUnitId" placeholder="ca-app-pub-1234567890123456/1234567890" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="ad">
+      <label class="head"><input type="checkbox" id="interstitialEnabled"> Interstitial ads</label>
+      <div class="unit">
+        <label for="interstitialAdUnitId">Interstitial ad unit ID</label>
+        <input type="text" id="interstitialAdUnitId" placeholder="ca-app-pub-1234567890123456/1234567890" autocomplete="off">
+      </div>
+    </div>
+
+    <div class="ad">
+      <label class="head"><input type="checkbox" id="appOpenEnabled"> App open ads</label>
+      <div class="unit">
+        <label for="appOpenAdUnitId">App open ad unit ID</label>
+        <input type="text" id="appOpenAdUnitId" placeholder="ca-app-pub-1234567890123456/1234567890" autocomplete="off">
+      </div>
+    </div>
 
     <div class="box">
       <label for="interstitialMinSeconds">Interstitial: minimum seconds between ads (0 = no wait)</label>
@@ -61,7 +98,7 @@
       <input type="number" id="appOpenMinHours" min="0" step="1">
     </div>
 
-    <button id="save" class="primary">Save</button>
+    <button id="save" class="primary" disabled>Save</button>
     <div id="status"></div>
   </section>
 </main>
@@ -78,7 +115,7 @@
     apiKey: "AIzaSyACSZOiuHlrMkJwQqEq_MkT2GtXsIoGavQ",
     authDomain: "movieplus-f14a5.firebaseapp.com",
     projectId: "movieplus-f14a5",
-    appId: "1:687186158920:web:eb6c0c05ceecc2287abf7d"
+    appId: ""1:687186158920:web:eb6c0c05ceecc2287abf7d
   };
 
   const app = initializeApp(firebaseConfig);
@@ -87,12 +124,24 @@
   const ref = doc(db, "config", "ads");
 
   const $ = (id) => document.getElementById(id);
+
   const switches = ["adsEnabled", "bannerEnabled", "nativeEnabled", "interstitialEnabled", "appOpenEnabled"];
+  const unitFields = {
+    bannerAdUnitId: "Banner ad unit ID",
+    nativeAdUnitId: "Native ad unit ID",
+    interstitialAdUnitId: "Interstitial ad unit ID",
+    appOpenAdUnitId: "App open ad unit ID"
+  };
   const numbers = {
     interstitialMinSeconds: { fallback: 120, min: 0 },
     interstitialEveryNthPageLeave: { fallback: 3, min: 1 },
     appOpenMinHours: { fallback: 1, min: 0 }
   };
+  const UNIT_PATTERN = /^ca-app-pub-\d{16}\/\d{10}$/;
+
+  // Save stays disabled until the current settings were read successfully,
+  // so an unloaded (all unticked) page can never overwrite them.
+  let loaded = false;
 
   function say(message, ok) {
     const el = $("status");
@@ -101,20 +150,43 @@
   }
 
   async function load() {
+    loaded = false;
+    $("save").disabled = true;
+
     const snap = await getDoc(ref);
     const data = snap.exists() ? snap.data() : {};
+
     for (const id of switches) $(id).checked = data[id] ?? true;
+    for (const id of Object.keys(unitFields)) $(id).value = data[id] ?? "";
     for (const [id, cfg] of Object.entries(numbers)) $(id).value = data[id] ?? cfg.fallback;
+
+    loaded = true;
+    $("save").disabled = false;
+    say("", true);
   }
 
   async function save() {
+    if (!loaded) return;
+
     const data = {};
+
     for (const id of switches) data[id] = $(id).checked;
+
+    for (const [id, label] of Object.entries(unitFields)) {
+      const value = $(id).value.trim();
+      if (value !== "" && !UNIT_PATTERN.test(value)) {
+        say(label + " must look like ca-app-pub-1234567890123456/1234567890 (with a slash, not a tilde).", false);
+        return;
+      }
+      data[id] = value;
+    }
+
     for (const [id, cfg] of Object.entries(numbers)) {
       const value = Math.floor(Number($(id).value));
       data[id] = Number.isFinite(value) ? Math.max(cfg.min, value) : cfg.fallback;
       $(id).value = data[id];
     }
+
     data.updatedAt = serverTimestamp();
 
     try {
@@ -130,7 +202,7 @@
     try {
       await signInWithPopup(auth, new GoogleAuthProvider());
     } catch (error) {
-      $("loginMsg").textContent = "Sign-in failed. Check that this site is in Firebase > Authentication > Authorized domains.";
+      $("loginMsg").textContent = "Sign-in failed: " + (error.code || error.message);
     }
   });
 
@@ -143,8 +215,16 @@
     $("panel").hidden = !signedIn;
     $("logout").hidden = !signedIn;
     $("who").textContent = signedIn ? user.email : "";
-    if (signedIn) {
-      try { await load(); } catch (error) { say("Could not load the settings.", false); }
+
+    if (!signedIn) {
+      loaded = false;
+      return;
+    }
+
+    try {
+      await load();
+    } catch (error) {
+      say("Could not load the settings (" + (error.code || error.message) + "). Save is disabled.", false);
     }
   });
 </script>
