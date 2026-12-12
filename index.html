@@ -103,6 +103,26 @@
   </section>
 </main>
 
+<script>
+  // Shows script problems on the page instead of failing silently.
+  function showPageError(text) {
+    var el = document.getElementById("loginMsg");
+    if (el) el.textContent = text;
+  }
+
+  window.addEventListener("error", function (event) {
+    if (event.target && event.target.tagName === "SCRIPT") {
+      showPageError("A script failed to load. Turn off your ad blocker or browser shields for this site, then reload.");
+    } else {
+      showPageError("Page error: " + (event.message || "unknown"));
+    }
+  }, true);
+
+  window.addEventListener("unhandledrejection", function (event) {
+    showPageError("Page error: " + ((event.reason && (event.reason.code || event.reason.message)) || "unknown"));
+  });
+</script>
+
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
   import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut }
@@ -110,12 +130,11 @@
   import { getFirestore, doc, getDoc, setDoc, serverTimestamp }
     from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
-  // Paste your Web app's config from Firebase console > Project settings.
   const firebaseConfig = {
     apiKey: "AIzaSyACSZOiuHlrMkJwQqEq_MkT2GtXsIoGavQ",
     authDomain: "movieplus-f14a5.firebaseapp.com",
     projectId: "movieplus-f14a5",
-    appId: ""1:687186158920:web:eb6c0c05ceecc2287abf7d
+    appId: "1:687186158920:web:eb6c0c05ceecc2287abf7d"
   };
 
   const app = initializeApp(firebaseConfig);
